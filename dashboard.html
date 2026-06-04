@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReliefRoute Dashboard</title>
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+</head>
+
+<body class="dashboard-body">
+
+    <div class="sidebar">
+        <div class="logo">ReliefRoute</div>
+        <ul class="nav-links">
+            <li class="active"><a href="#" id="nav-map">🗺️ Live Map</a></li>
+
+            {% if role == 'donor' %}
+            <li><a href="#" id="nav-fleets">🚚 Fleets</a></li>
+            <li><a href="#" id="nav-risk">📊 Risk Monitor</a></li>
+            <li><a href="#" id="nav-sim">🏔️ Simulation</a></li>
+            {% endif %}
+            {% if role == 'donor' %}
+            <li><a href="#" id="nav-inventory">📦 Inventory</a></li>
+            <li><a href="#" id="nav-needs">❤️ Live Needs</a></li>
+            {% endif %}
+            {% if role == 'victim' %}
+            <li><a href="#" id="nav-request">🆘 Request Aid</a></li>
+            <li><a href="#" id="nav-my-requests">📝 My Requests</a></li>
+            {% endif %}
+            <li><a href="#" id="nav-alerts">⚠️ Alerts</a></li>
+            <li id="install-app-li"><a href="#" id="nav-install">📲 Install App</a></li>
+        </ul>
+        <div class="sidebar-footer">
+            <p style="margin-bottom: 5px; color: #fff;">👤 {{ username }} <span
+                    style="font-size: 0.8rem; opacity: 0.7;">({{ role }})</span></p>
+            <p>Status: <span class="status-ok">Online</span></p>
+            <a href="/logout"
+                style="color: var(--danger-color); font-size: 0.8rem; margin-top: 5px; display: block;">Log Out</a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h2>Operations Command Center</h2>
+                <!-- Debug Role Indicator -->
+                <span style="font-size: 0.8rem; background: #333; padding: 2px 6px; border-radius: 4px; color: #aaa;">
+                    Detected Role: <strong style="color: {{ '#da3633' if role == 'victim' else '#238636' }}">{{
+                        role|upper }}</strong>
+                </span>
+            </div>
+            <div class="actions" style="display: flex; gap: 15px; align-items: center;">
+                <!-- Weather Widget -->
+                <div id="weather-widget"
+                    style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #e6edf3; background: rgba(255, 255, 255, 0.05); padding: 5px 12px; border-radius: 20px; border: 1px solid #30363d;">
+                    <span id="weather-icon">☁️</span>
+                    <span id="weather-temp">--°C</span>
+                    <span id="weather-desc" style="font-size: 0.8rem; color: #8b949e;">...</span>
+                </div>
+                <div id="network-status" class="status-badge status-online"
+                    style="font-size: 0.9rem; cursor: pointer; padding: 5px 10px; border-radius: 12px; background: rgba(128, 0, 0, 0.2); color: #ff4d4d; border: 1px solid #800000;"
+                    title="Click to toggle network simulation">
+                    🟢 Online
+                </div>
+                <button id="add-incident-btn" class="btn btn-secondary">+ Report Incident</button>
+            </div>
+        </div>
+
+        <!-- Map View (Default) -->
+        <div class="dashboard-grid" id="view-map">
+            <!-- Map Panel -->
+            <div class="map-container card" style="position: relative;">
+                <div id="map"></div>
+                {% if role == 'donor' %}
+                <!-- Sim Controls Overlay -->
+                <div id="sim-controls" class="hidden"
+                    style="position: absolute; top: 10px; right: 10px; z-index: 1000; background: rgba(26, 5, 5, 0.9); padding: 15px; border-radius: 8px; border: 1px solid #30363d; backdrop-filter: blur(5px); width: 250px;">
+                    <h4 style="margin-bottom: 10px;">🏔️ Terrain Sim</h4>
+                    <p style="font-size: 0.8rem; color: #8b949e; margin-bottom: 10px;">Simulate landslide/flood risk
+                        based on elevation.</p>
+                    <button id="btn-run-sim" class="btn btn-primary full-width" style="font-size: 0.8rem;">Run
+                        Analysis</button>
+                    <div id="sim-legend" class="hidden" style="margin-top: 10px; font-size: 0.8rem;">
+                        <div style="display:flex; align-items:center; gap:5px;"><span
+                                style="display:inline-block; width:10px; height:10px; background:#da3633; border-radius:50%;"></span>
+                            High Risk (Flood/Slide)</div>
+                        <div style="display:flex; align-items:center; gap:5px;"><span
+                                style="display:inline-block; width:10px; height:10px; background:#d29922; border-radius:50%;"></span>
+                            Moderate Risk</div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Logistics Panel -->
+            <div class="logistics-panel card">
+                <h3>{% if role == 'victim' %}🛡️ Short and Safe Route Finder{% else %}Route Planning{% endif %}</h3>
+                <div class="form-group">
+                    <label>Origin</label>
+                    <select id="origin-select" class="input-dark">
+                        <option value="" disabled selected>Select Origin</option>
+                        <option value="17.7813,83.3769">Gitam University</option>
+                        <option value="17.7231,83.2866">Kancharapalem</option>
+                        <option value="17.7394,83.3218">Maddilapalem</option>
+                        <option value="17.7820,83.3860">Rushikonda</option>
+                        <option value="17.7107,83.2887">Visakhapatnam (City Center)</option>
+                        <option value="17.6908,83.2128">Gajuwaka</option>
+                        <option value="17.7497,83.2423">NAD Junction</option>
+                        <option value="17.7667,83.3167">Hanumanthuwaka</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Destination</label>
+                    <select id="dest-select" class="input-dark">
+                        <option value="" disabled selected>Select Destination</option>
+                        <option value="17.7813,83.3769">Gitam University</option>
+                        <option value="17.7231,83.2866">Kancharapalem</option>
+                        <option value="17.7394,83.3218">Maddilapalem</option>
+                        <option value="17.7820,83.3860">Rushikonda</option>
+                        <option value="17.7107,83.2887">Visakhapatnam (City Center)</option>
+                        <option value="17.6908,83.2128">Gajuwaka</option>
+                        <option value="17.7497,83.2423">NAD Junction</option>
+                        <option value="17.7667,83.3167">Hanumanthuwaka</option>
+                    </select>
+                </div>
+                <!-- Capability Filter -->
+                <div class="form-group">
+                    <label>Required Capability</label>
+                    <select id="capability-select" class="input-dark">
+                        <option value="any">Any Vehicle</option>
+                        <option value="offroad">Off-Road Ready</option>
+                    </select>
+                </div>
+
+                <button id="calculate-route-btn" class="btn btn-primary full-width">{% if role == 'victim' %}Find Safe
+                    Route{% else %}Optimize Route{% endif %}</button>
+
+                <div id="route-result" class="hidden">
+                    <h4>Route Details</h4>
+                    <p>Distance: <span id="dist-val">-</span> km</p>
+                    <p>Risk: <span id="risk-val">-</span></p>
+                    <p>Status: <span id="route-status-val">-</span></p>
+                    {% if role == 'donor' %}
+                    <button class="btn btn-small btn-success full-width" style="margin-top:10px;">Dispatch
+                        Asset</button>
+                    {% endif %}
+                </div>
+
+                <hr>
+
+                {% if role == 'donor' %}
+                <h3>Resource Status</h3>
+                <ul id="resource-list-mini">
+                    <!-- Populated by JS -->
+                </ul>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Hidden Views for other sections -->
+
+        <!-- Inventory View -->
+        <div class="full-view hidden" id="view-inventory">
+            <div class="card p-4">
+                <h3>📦 Full Inventory</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Item Name</th>
+                            <th>Category</th>
+                            <th>Quantity</th>
+                            <th>Location ID</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-table-body">
+                        <!-- JS Populated -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Fleets View -->
+        <div class="full-view hidden" id="view-fleets">
+            <div class="card p-4">
+                <h3>🚚 Fleet Management</h3>
+                <div class="fleet-grid" id="fleet-grid">
+                    <!-- JS Populated -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Risk Monitor View -->
+        <div class="full-view hidden" id="view-risk">
+            <div class="card p-4">
+                <h3>📊 Official Risk Data (Government Feeds)</h3>
+                <div style="margin-bottom: 20px; color: #8b949e;">
+                    <p>Live sensor data. System auto-escalates alerts when thresholds are breached.</p>
+                </div>
+                <div class="fleet-grid" id="risk-grid">
+                    <!-- JS Populated -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Simulation View (Instructional) -->
+        <div class="full-view hidden" id="view-sim">
+            <div class="card p-4" style="text-align: center; padding: 3rem;">
+                <h3>🏔️ Terrain-Aware Simulation</h3>
+                <p style="max-width: 600px; margin: 1rem auto; color: #8b949e;">
+                    Our simulation engine uses elevation and slope data to predict disaster impact zones (e.g., flash
+                    floods, landslides).
+                    <br><br>
+                    <strong>To run a simulation:</strong><br>
+                    1. Go to the <strong>Live Map</strong>.<br>
+                    2. Use the "Terrain Sim" panel in the top-right corner.<br>
+                    3. Click "Run Analysis".
+                </p>
+                <button class="btn btn-primary btn-large" onclick="document.getElementById('nav-map').click()">Go to
+                    Map</button>
+            </div>
+        </div>
+
+        <!-- Alerts View -->
+        <div class="full-view hidden" id="view-alerts">
+            <div class="card p-4">
+                <h3>⚠️ Critical Alerts</h3>
+                <ul class="alert-feed" id="alert-feed">
+                    <!-- JS Populated -->
+                </ul>
+            </div>
+        </div>
+
+        <!-- Victim: Request Aid View -->
+        <div class="full-view hidden" id="view-request">
+            <div class="card p-4">
+                <h3>🆘 Post Your Needs</h3>
+                <p style="color:var(--text-secondary); margin-bottom: 1rem;">Let donors know what supplies you need
+                    urgently.</p>
+                <div class="form-group">
+                    <label
+                        style="display: block; font-size: 0.9rem; color: #ffcccc; font-weight: 500; margin-bottom: 0.5rem;">
+                        Your Name <span style="color: #ff4d4d;">*</span>
+                    </label>
+                    <input type="text" id="need-name" placeholder="e.g. John Doe" class="input-dark" required>
+                </div>
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label
+                        style="display: block; font-size: 0.9rem; color: #ffcccc; font-weight: 500; margin-bottom: 0.5rem;">
+                        Item Name <span style="color: #ff4d4d;">*</span>
+                    </label>
+                    <input type="text" id="need-item" placeholder="e.g. Blankets, Medicine" class="input-dark" required>
+                </div>
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label
+                        style="display: block; font-size: 0.9rem; color: #ffcccc; font-weight: 500; margin-bottom: 0.5rem;">
+                        Quantity Needed <span style="color: #ff4d4d;">*</span>
+                    </label>
+                    <input type="number" id="need-quantity" placeholder="e.g. 10" class="input-dark" required min="1"
+                        step="1">
+                </div>
+                <div class="form-group" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <label for="req-location-input"
+                        style="display: block !important; font-size: 1rem !important; color: #ffcccc !important; font-weight: 600 !important; margin-bottom: 0.5rem !important; visibility: visible !important; opacity: 1 !important; line-height: 1.5 !important;">
+                        📍 Location <span style="color: #ff4d4d; font-size: 1.1rem;">*</span>
+                    </label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="req-location-input" placeholder="e.g. Zone B, 123 Main St"
+                            class="input-dark" style="flex:1;" required>
+                        <button type="button" id="get-location-btn" class="btn"
+                            style="background: #238636; color: white; white-space: nowrap; cursor: pointer; pointer-events: auto; z-index: 10;"
+                            title="Click to get your current GPS location">📍 Get GPS</button>
+                    </div>
+                    <small id="gps-status"
+                        style="color: grey; font-size: 0.7rem; display: block; margin-top: 5px;"></small>
+                    <input type="hidden" id="need-lat">
+                    <input type="hidden" id="need-lng">
+                </div>
+                <button id="submit-need-btn" class="btn btn-danger full-width" style="margin-top: 1.5rem;">Post
+                    Request</button>
+            </div>
+        </div>
+
+        <!-- Victim: My Requests View (New Separate View) -->
+        <div class="full-view hidden" id="view-my-requests">
+            <div class="card p-4">
+                <h3>📝 My Active Requests</h3>
+                <p style="color: grey; margin-bottom:15px;">Track the status of your aid requests.</p>
+                <ul id="my-needs-list" class="alert-feed">
+                    <!-- JS Populated -->
+                </ul>
+            </div>
+        </div>
+
+        <!-- Donor: Live Needs View -->
+        <div class="full-view hidden" id="view-needs">
+            <div class="card p-4">
+                <h3>❤️ Real-Time Victim Needs</h3>
+                <div id="donor-needs-feed" class="alert-feed">
+                    <!-- JS Populated -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pass User Data to JS -->
+    <script>
+        const currentUser = "{{ username }}";
+        const currentRole = "{{ role }}";
+    </script>
+
+    <!-- Modal for Incident Reporting -->
+    <div id="incident-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>📢 Report New Incident</h3>
+            <div class="form-group">
+                <label>Incident Description</label>
+                <textarea id="incident-message" rows="3" placeholder="e.g. Flooding on Highway 7"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Severity Level</label>
+                <select id="incident-severity">
+                    <option value="info">Info (Logistics update)</option>
+                    <option value="warning">Warning (Traffic/Delay)</option>
+                    <option value="critical">Critical (Danger/Blockage)</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-modal" class="btn btn-secondary">Cancel</button>
+                <button id="submit-incident" class="btn btn-primary">Submit Report</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Assigning Fleet -->
+    <div id="assign-fleet-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>🚚 Assign Fleet to Request</h3>
+            <p id="assign-need-summary" style="margin-bottom:15px; color:#ccc;"></p>
+
+            <div class="form-group">
+                <label>Select Deployment Vehicle</label>
+                <div id="fleet-select-container"
+                    style="max-height: 300px; overflow-y: auto; margin-top:10px; display:grid; gap:10px;">
+                    <!-- JS Populated -->
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button id="cancel-assign-modal" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- Main App Logic -->
+    <script src="{{ url_for('static', filename='js/main.js') }}?v=14"></script>
+    <script>
+        // PWA Install Logic
+        let deferredPrompt;
+        const installLi = document.getElementById('install-app-li');
+        const installBtn = document.getElementById('nav-install');
+
+        // Hide install button if app is already installed (Standalone Mode)
+        if (window.matchMedia('(display-mode: standalone)').matches) {
+            installLi.style.display = 'none';
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            // Prevent Chrome 67 and earlier from automatically showing the prompt
+            e.preventDefault();
+            // Stash the event so it can be triggered later.
+            deferredPrompt = e;
+            console.log("PWA Installable!");
+        });
+
+        installBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (deferredPrompt) {
+                // Show the prompt
+                deferredPrompt.prompt();
+                // Wait for the user to respond to the prompt
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User accepted the A2HS prompt');
+                    }
+                    deferredPrompt = null;
+                });
+            } else {
+                alert("To install the app:\n1. Open your browser menu (⋮)\n2. Select 'Install App' or 'Add to Home Screen'");
+            }
+        });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('SW Registered!', reg))
+                    .catch(err => console.log('SW Failed:', err));
+            });
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - ReliefRoute</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
+    <style>
+        .login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: radial-gradient(circle at top, #400000 0%, var(--bg-color) 60%);
+        }
+
+        .login-card {
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 12px;
+            border: 1px solid #30363d;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            text-align: center;
+        }
+
+        .login-card h2 {
+            margin-bottom: 2rem;
+            color: var(--text-primary);
+        }
+
+        .role-selector {
+            display: flex;
+            background: #0a0000;
+            padding: 5px;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            border: 1px solid #30363d;
+        }
+
+        .role-option {
+            flex: 1;
+            padding: 10px;
+            cursor: pointer;
+            border-radius: 6px;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+            font-weight: 600;
+        }
+
+        .role-option.active {
+            background: var(--accent-color);
+            color: white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .role-option[data-role="victim"].active {
+            background: var(--danger-color);
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 1rem;
+            background: #0a0000;
+            border: 1px solid #30363d;
+            color: white;
+            border-radius: 6px;
+            font-family: inherit;
+        }
+
+        .back-link {
+            display: block;
+            margin-top: 1.5rem;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .flash-messages {
+            color: var(--danger-color);
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+
+        .flash-messages p {
+            margin-bottom: 0.5rem;
+        }
+
+        .flash-messages .error {
+            color: var(--danger-color);
+        }
+
+        .flash-messages .success {
+            color: var(--primary-color);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="login-container">
+        <form class="login-card" action="/login" method="POST">
+            <h2>ReliefRoute Login</h2>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                <p class="{{ category }}">{{ message }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            <div class="role-selector">
+                <div class="role-option active" data-role="donor" onclick="selectRole('donor')">Donor</div>
+                <div class="role-option" data-role="victim" onclick="selectRole('victim')">Victim</div>
+            </div>
+            <input type="hidden" name="role" id="role-input" value="donor">
+
+            <input type="text" name="username" placeholder="Username" required>
+            <input type="password" name="password" placeholder="Password" required>
+
+            <button type="submit" class="btn btn-primary full-width" id="login-btn">Login as Donor</button>
+
+            <a href="/signup" class="back-link" style="margin-bottom: 0.5rem; color: var(--accent-color);">New here?
+                Create an Account</a>
+            <a href="/" class="back-link">← Back to Home</a>
+
+            <div
+                style="margin-top: 2rem; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 6px; font-size: 0.85rem; text-align: left; color: #8b949e;">
+                <strong>Demo Credentials:</strong><br>
+                Donor: <code>donor1</code> / <code>password</code><br>
+                Victim: <code>victim1</code> / <code>password</code>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        function selectRole(role) {
+            document.querySelectorAll('.role-option').forEach(el => el.classList.remove('active'));
+            const selected = document.querySelector(`.role-option[data-role="${role}"]`);
+            selected.classList.add('active');
+
+            document.getElementById('role-input').value = role;
+
+            const btn = document.getElementById('login-btn');
+            if (role === 'victim') {
+                btn.textContent = "Login as Victim";
+                btn.style.backgroundColor = 'var(--danger-color)';
+            } else {
+                btn.textContent = "Login as Donor";
+                btn.style.backgroundColor = 'var(--accent-color)';
+            }
+        }
+    </script>
+</body>
+
+</html>

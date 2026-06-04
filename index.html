@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReliefRoute - Disaster Logistics</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <style>
+        /* Inline specific styles for landing if needed, or keep in style.css */
+    </style>
+</head>
+
+<body>
+    <header class="navbar">
+        <div class="logo">ReliefRoute</div>
+        <nav>
+            <a href="#about">About</a>
+            <a href="#features">Features</a>
+            <a href="#contact">Contact</a>
+            <a href="#" id="home-install-btn" class="btn btn-secondary">Install App</a>
+            <a href="/login" class="btn btn-primary">Login</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="hero-content">
+                <h1>Real-Time Route Intelligence <br> <span class="highlight">When It Matters Most</span></h1>
+                <p>Adaptive logistics planning to save lives in disaster zones.
+                    Optimize delivery routes, manage relief supplies, and avoid high-risk areas.</p>
+                <div class="hero-actions">
+                    <a href="/login" class="btn btn-large btn-glow">Get Started</a>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <!-- Abstract visual or map illustration could go here -->
+                <div class="radar-scan"></div>
+            </div>
+        </section>
+
+        <section id="about" class="section-padding">
+            <div class="container-center">
+                <h2>About ReliefRoute</h2>
+                <p>ReliefRoute is an advanced disaster logistics platform designed to help aid organizations and
+                    government agencies coordinate relief efforts efficiently. By leveraging AI and real-time data, we
+                    ensure that supplies reach those in need safely and quickly.</p>
+            </div>
+        </section>
+
+        <section id="features" class="features">
+            <div class="feature-card">
+                <h3>🏔️ Terrain-Aware Simulation</h3>
+                <p>Advanced disaster modeling using slope and elevation data to predict impact zones.</p>
+            </div>
+            <div class="feature-card">
+                <h3>🤝 Asset Coordination</h3>
+                <p>Capability-based management and verified deployment of local relief assets.</p>
+            </div>
+            <div class="feature-card">
+                <h3>📡 Offline-First Ops</h3>
+                <p>Bluetooth mesh networking enables communication during complete network failures.</p>
+            </div>
+            <div class="feature-card">
+                <h3>📊 Risk Escalation</h3>
+                <p>Automated threshold-based alerts using official government data sources.</p>
+            </div>
+        </section>
+
+        <section id="contact" class="section-padding contact-section">
+            <div class="container-center">
+                <h2>Contact Us</h2>
+                <p>Have questions or want to partner with us? Reach out!</p>
+                <div class="contact-details">
+                    <p>Email: <a href="mailto:support@reliefroute.org">support@reliefroute.org</a></p>
+                    <p>Phone: +1 (555) 123-4567</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 ReliefRoute Project. Built for Social Good.</p>
+    </footer>
+    <script>
+        // PWA Install Logic
+        let deferredPrompt;
+        const installBtn = document.getElementById('home-install-btn');
+
+        // Hide install button if app is already installed (Standalone Mode)
+        if (window.matchMedia('(display-mode: standalone)').matches) {
+            installBtn.style.display = 'none';
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+        });
+
+        installBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    deferredPrompt = null;
+                });
+            } else {
+                alert("To install the app:\n1. Open your browser menu (⋮)\n2. Select 'Install App' or 'Add to Home Screen'");
+            }
+        });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('SW Registered!', reg))
+                    .catch(err => console.log('SW Failed:', err));
+            });
+        }
+    </script>
+</body>
+
+</html>
